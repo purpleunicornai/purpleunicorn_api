@@ -1,5 +1,11 @@
 import { SearchService } from '../search/search.service';
-import { SearchProgress } from '../search/search-progress';
+import {
+  mergeSearchProgress,
+  parseSearchProgress,
+  planSearchRun,
+  SearchProgress,
+  withSearchProgress,
+} from '../search/search-progress';
 import { FakeJob, FakeQueue } from './fake-queue-spec';
 import { RoleSearchJobData, roleSearchJobId } from './role-search-job';
 import { RoleSearchJobsService } from './role-search-jobs.service';
@@ -42,19 +48,22 @@ const startInput = {
 
 describe('RoleSearchJobsService', () => {
   let queue: FakeQueue;
+  let filterSet: { uid: string; metadata: unknown } | null;
   let searchService: {
     findActiveFilterSet: jest.Mock;
     saveSearchProgress: jest.Mock;
     canBroaden: jest.Mock;
+    prepareSearchRun: jest.Mock;
   };
   let processor: { runInline: jest.Mock };
   let service: RoleSearchJobsService;
   const jobId = roleSearchJobId('filter-1');
-  const withFilterSet = (metadata: unknown) =>
-    searchService.findActiveFilterSet.mockResolvedValue({
-      uid: 'filter-1',
-      metadata,
-    });
+  const withFilterSet = (metadata: unknown) => {
+    filterSet = { uid: 'filter-1', metadata };
+    searchService.findActiveFilterSet.mockImplementation(() =>
+      Promise.resolve(filterSet),
+    );
+  };
   const withJob = (state: string, patch: Partial<RoleSearchJobData> = {}) => {
     const job = new FakeJob(queue, jobId, jobData(patch), state);
     queue.jobs.set(jobId, job);
@@ -64,10 +73,42 @@ describe('RoleSearchJobsService', () => {
   beforeEach(() => {
     delete process.env.ROLE_SEARCH_PAGES_PER_RUN;
     queue = new FakeQueue();
+    filterSet = null;
     searchService = {
       findActiveFilterSet: jest.fn().mockResolvedValue(null),
       saveSearchProgress: jest.fn().mockResolvedValue(undefined),
       canBroaden: jest.fn().mockResolvedValue(true),
+      prepareSearchRun: jest.fn(
+        async (
+          _filterId: string,
+          opts: {
+            restart?: boolean;
+            deeper?: boolean;
+            rejectFreshRunningWithinMs?: number;
+          },
+        ) => {
+          const current = parseSearchProgress(filterSet?.metadata);
+          const runningFresh =
+            opts.rejectFreshRunningWithinMs != null &&
+            current?.status === 'running' &&
+            Date.now() - Date.parse(current.updatedAt) <
+              opts.rejectFreshRunningWithinMs;
+          const plan = planSearchRun(current, {
+            restart: opts.restart,
+            deeper: opts.deeper,
+            canBroaden: opts.deeper ? await searchService.canBroaden() : false,
+            runningFresh,
+          });
+          if (plan.action !== 'claimed') return plan.action;
+          if (filterSet) {
+            filterSet.metadata = withSearchProgress(
+              filterSet.metadata,
+              mergeSearchProgress(current, plan.patch),
+            );
+          }
+          return 'claimed';
+        },
+      ),
     };
     processor = { runInline: jest.fn().mockResolvedValue(undefined) };
     service = new RoleSearchJobsService(
@@ -101,23 +142,22 @@ describe('RoleSearchJobsService', () => {
     it('resets progress to page 1 before queueing a restart, but not a resume', async () => {
       withFilterSet(progress());
 
-      await service.start(startInput, { restart: true });
-      expect(searchService.saveSearchProgress).toHaveBeenCalledWith(
-        'filter-1',
-        {
-          pagesLoaded: 0,
-          nextPageToken: null,
-          broadFrom: null,
-          estimatedTotal: null,
-          status: 'running',
-          error: null,
-        },
-      );
+      const restarted = await service.start(startInput, { restart: true });
+      expect(searchService.prepareSearchRun).toHaveBeenCalledWith('filter-1', {
+        restart: true,
+        deeper: false,
+        rejectFreshRunningWithinMs: undefined,
+      });
+      expect(restarted.pagesLoaded).toBe(0);
 
       queue.jobs.clear();
-      searchService.saveSearchProgress.mockClear();
+      searchService.prepareSearchRun.mockClear();
       await service.start(startInput, { restart: false });
-      expect(searchService.saveSearchProgress).not.toHaveBeenCalled();
+      expect(searchService.prepareSearchRun).toHaveBeenCalledWith('filter-1', {
+        restart: false,
+        deeper: false,
+        rejectFreshRunningWithinMs: undefined,
+      });
       expect(queue.jobs.size).toBe(1);
     });
 
@@ -166,10 +206,12 @@ describe('RoleSearchJobsService', () => {
 
       await service.start(startInput, { deeper: true });
 
-      expect(searchService.saveSearchProgress).toHaveBeenCalledWith(
-        'filter-1',
-        { broadFrom: 5, nextPageToken: null, status: 'running', error: null },
-      );
+      expect(searchService.prepareSearchRun).toHaveBeenCalledWith('filter-1', {
+        restart: false,
+        deeper: true,
+        rejectFreshRunningWithinMs: undefined,
+      });
+      expect(parseSearchProgress(filterSet?.metadata)?.broadFrom).toBe(5);
       expect(queue.add).toHaveBeenCalledWith('run', jobData(), {
         jobId,
         removeOnComplete: true,
@@ -192,7 +234,6 @@ describe('RoleSearchJobsService', () => {
       expect((await service.status('role-1')).canLookDeeper).toBe(false);
       await service.start(startInput, { deeper: true });
 
-      expect(searchService.saveSearchProgress).not.toHaveBeenCalled();
       expect(queue.add).not.toHaveBeenCalled();
     });
 
@@ -333,10 +374,12 @@ describe('RoleSearchJobsService', () => {
 
       await service.start(startInput, { restart: true });
 
-      expect(searchService.saveSearchProgress).toHaveBeenCalledWith(
-        'filter-1',
-        expect.objectContaining({ pagesLoaded: 0, status: 'running' }),
-      );
+      expect(searchService.prepareSearchRun).toHaveBeenCalledWith('filter-1', {
+        restart: true,
+        deeper: false,
+        rejectFreshRunningWithinMs: expect.any(Number),
+      });
+      expect(parseSearchProgress(filterSet?.metadata)?.pagesLoaded).toBe(0);
       expect(processor.runInline).toHaveBeenCalledTimes(1);
     });
 
@@ -346,7 +389,6 @@ describe('RoleSearchJobsService', () => {
       const state = await service.start(startInput, { restart: true });
 
       expect(processor.runInline).not.toHaveBeenCalled();
-      expect(searchService.saveSearchProgress).not.toHaveBeenCalled();
       expect(state.status).toBe('running');
     });
 
@@ -361,6 +403,33 @@ describe('RoleSearchJobsService', () => {
       await service.start(startInput, {});
 
       expect(processor.runInline).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not let a concurrent deeper run while start is in flight', async () => {
+      withFilterSet(
+        progress({ pagesLoaded: 5, nextPageToken: null, status: 'complete' }),
+      );
+      let finish!: () => void;
+      let started!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      processor.runInline.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            started();
+            finish = resolve;
+          }),
+      );
+
+      const start = service.start(startInput, { restart: true });
+      await gate;
+      const deeper = await service.start(startInput, { deeper: true });
+
+      expect(processor.runInline).toHaveBeenCalledTimes(1);
+      expect(deeper.status).toBe('running');
+      finish();
+      await start;
     });
 
     it('reports a fresh running run as running and a stale one as stopped', async () => {

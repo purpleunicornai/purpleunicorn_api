@@ -93,10 +93,7 @@ export class RoleSearchJobsService {
 
     const inline = runsInline();
     const jobId = roleSearchJobId(filterSet.uid);
-    const progress = parseSearchProgress(filterSet.metadata);
-    if (inline) {
-      if (isRunningInline(progress)) return this.status(input.roleId);
-    } else {
+    if (!inline) {
       const existing = await this.queue.getJob(jobId);
       if (existing) {
         const state = await existing.getState();
@@ -111,32 +108,15 @@ export class RoleSearchJobsService {
       }
     }
 
-    if (deeper && !restart) {
-      if (!progress || !(await this.canLookDeeper(filterSet.uid, progress))) {
-        return this.status(input.roleId);
-      }
-      await this.searchService.saveSearchProgress(filterSet.uid, {
-        broadFrom: progress.pagesLoaded,
-        nextPageToken: null,
-        status: 'running',
-        error: null,
-      });
-    } else if (!restart && progress && isExhausted(progress)) {
-      return this.status(input.roleId);
-    }
+    const prepared = await this.searchService.prepareSearchRun(filterSet.uid, {
+      restart,
+      deeper,
+      // On Vercel there is no job: lock the row so start and deeper cannot
+      // both run (the earlier isRunningInline check raced).
+      rejectFreshRunningWithinMs: inline ? VERCEL_MAX_DURATION_MS : undefined,
+    });
+    if (prepared !== 'claimed') return this.status(input.roleId);
 
-    if (restart) {
-      // Reset here rather than in the job so status reads page 0 at once,
-      // and a job retried after a worker restart resumes, not restarts.
-      await this.searchService.saveSearchProgress(filterSet.uid, {
-        pagesLoaded: 0,
-        nextPageToken: null,
-        broadFrom: null,
-        estimatedTotal: null,
-        status: 'running',
-        error: null,
-      });
-    }
     const data = { ...input, filterId: filterSet.uid, control: null };
     if (inline) {
       await this.processor.runInline(data);

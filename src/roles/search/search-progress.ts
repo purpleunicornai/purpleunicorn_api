@@ -129,3 +129,66 @@ export function publicFilterMetadata(
   if (!progress) return rest;
   return { ...rest, [SEARCH_PROGRESS_KEY]: toPublicSearchProgress(progress) };
 }
+
+// Decides what start/resume/deeper should write, under a row lock on Vercel
+// so two overlapping requests cannot both run (or overwrite each other's
+// progress). runningFresh means a run claimed this row recently enough that
+// it is still in flight.
+export type SearchRunPlan =
+  | { action: 'noop' }
+  | { action: 'already-running' }
+  | { action: 'claimed'; patch: SearchProgressPatch };
+
+export function planSearchRun(
+  progress: SearchProgress | null,
+  {
+    restart = false,
+    deeper = false,
+    canBroaden = false,
+    runningFresh = false,
+  }: {
+    restart?: boolean;
+    deeper?: boolean;
+    canBroaden?: boolean;
+    runningFresh?: boolean;
+  },
+): SearchRunPlan {
+  if (runningFresh) return { action: 'already-running' };
+  if (deeper && !restart) {
+    if (
+      !progress ||
+      progress.broadFrom !== null ||
+      !isExhausted(progress) ||
+      !canBroaden
+    ) {
+      return { action: 'noop' };
+    }
+    return {
+      action: 'claimed',
+      patch: {
+        broadFrom: progress.pagesLoaded,
+        nextPageToken: null,
+        status: 'running',
+        error: null,
+      },
+    };
+  }
+  if (!restart && progress && isExhausted(progress)) return { action: 'noop' };
+  if (restart) {
+    return {
+      action: 'claimed',
+      patch: {
+        pagesLoaded: 0,
+        nextPageToken: null,
+        broadFrom: null,
+        estimatedTotal: null,
+        status: 'running',
+        error: null,
+      },
+    };
+  }
+  return {
+    action: 'claimed',
+    patch: { status: 'running', error: null },
+  };
+}

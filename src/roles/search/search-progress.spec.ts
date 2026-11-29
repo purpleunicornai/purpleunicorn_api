@@ -1,6 +1,7 @@
 import {
   mergeSearchProgress,
   parseSearchProgress,
+  planSearchRun,
   PublicSearchProgress,
   publicFilterMetadata,
   SearchProgress,
@@ -103,5 +104,76 @@ describe('search progress', () => {
       false,
     );
     expect(publicFilterMetadata({ searchProgress: 'junk' })).toEqual({});
+  });
+
+  describe('planSearchRun', () => {
+    const exhausted: SearchProgress = {
+      version: 1,
+      pagesLoaded: 5,
+      nextPageToken: null,
+      broadFrom: null,
+      estimatedTotal: 1000,
+      status: 'complete',
+      error: null,
+      updatedAt: '2026-11-29T12:00:00.000Z',
+    };
+
+    it('resets a restart and claims a resume', () => {
+      expect(planSearchRun(exhausted, { restart: true })).toEqual({
+        action: 'claimed',
+        patch: {
+          pagesLoaded: 0,
+          nextPageToken: null,
+          broadFrom: null,
+          estimatedTotal: null,
+          status: 'running',
+          error: null,
+        },
+      });
+      expect(
+        planSearchRun(
+          { ...exhausted, nextPageToken: 's1.next', status: 'paused' },
+          {},
+        ),
+      ).toEqual({
+        action: 'claimed',
+        patch: { status: 'running', error: null },
+      });
+    });
+
+    it('looks deeper only from an exhausted run that can still broaden', () => {
+      expect(
+        planSearchRun(exhausted, { deeper: true, canBroaden: true }),
+      ).toEqual({
+        action: 'claimed',
+        patch: {
+          broadFrom: 5,
+          nextPageToken: null,
+          status: 'running',
+          error: null,
+        },
+      });
+      expect(
+        planSearchRun(exhausted, { deeper: true, canBroaden: false }),
+      ).toEqual({
+        action: 'noop',
+      });
+      expect(
+        planSearchRun(
+          { ...exhausted, nextPageToken: 's1.next', status: 'paused' },
+          { deeper: true, canBroaden: true },
+        ),
+      ).toEqual({ action: 'noop' });
+    });
+
+    it('is a no-op when resuming an exhausted run, and refuses a fresh in-flight run', () => {
+      expect(planSearchRun(exhausted, {})).toEqual({ action: 'noop' });
+      expect(
+        planSearchRun(
+          { ...exhausted, status: 'running' },
+          { restart: true, runningFresh: true },
+        ),
+      ).toEqual({ action: 'already-running' });
+    });
   });
 });

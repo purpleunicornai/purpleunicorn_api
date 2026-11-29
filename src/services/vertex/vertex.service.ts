@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { protos, SearchServiceClient } from '@google-cloud/discoveryengine';
 import { type JWTInput } from 'google-auth-library';
+import * as gaxFallback from 'google-gax/fallback';
 import AiConfig from '../../config/ai.config';
 import { RequestException } from '../../common/exception/core/ExceptionBase';
 
@@ -13,16 +14,99 @@ export interface VertexSearchResult {
   // Opaque token for the next page; absent once there are no more results.
   nextPageToken?: string;
   totalSize?: number;
+  attributionToken?: string;
 }
+
+export type VertexTarget = {
+  vertexProjectId: string;
+  vertexLocation: string;
+  vertexEngineId: string;
+  vertexServingConfigId: string;
+};
 
 const DEFAULT_COLLECTION_ID = 'default_collection';
 const DEFAULT_PAGE_SIZE = 10;
+
+// gRPC (the client's default) is unreliable in serverless isolates: Vercel
+// logs showed "Legacy server list" then a successful 0-hit page for a query
+// that returns thousands locally with the same credentials. HTTP/1.1 REST
+// is the supported fallback (google-gax `fallback: 'rest'`).
+export const VERTEX_SEARCH_TRANSPORT = 'rest' as const;
+
+export function vertexSearchClientOptions(
+  apiEndpoint: string,
+  auth: { credentials: JWTInput } | { apiKey: string } | Record<string, never>,
+) {
+  return {
+    apiEndpoint,
+    fallback: VERTEX_SEARCH_TRANSPORT,
+    ...auth,
+  };
+}
+
+export function describeVertexTarget(target: VertexTarget): string {
+  return (
+    `project=${target.vertexProjectId} location=${target.vertexLocation} ` +
+    `engine=${target.vertexEngineId} servingConfig=${target.vertexServingConfigId}`
+  );
+}
+
+export function vertexEmptyPageLog(
+  target: VertexTarget,
+  {
+    totalSize,
+    attributionToken,
+    queryChars,
+    hasNextPage,
+  }: {
+    totalSize?: number;
+    attributionToken?: string;
+    queryChars: number;
+    hasNextPage: boolean;
+  },
+): string {
+  return (
+    `Vertex AI Search returned 0 results (${describeVertexTarget(target)}, ` +
+    `totalSize=${totalSize ?? 'n/a'}, ` +
+    `attributionToken=${attributionToken ?? 'n/a'}, ` +
+    `queryChars=${queryChars}, hasNextPage=${hasNextPage})`
+  );
+}
+
+// Decode the base64 service-account JSON. Fail loudly with a message that
+// names the usual Vercel paste mistakes; never include the secret itself.
+export function decodeVertexServiceAccount(raw: string): JWTInput {
+  const compact = raw.replace(/\s+/g, '');
+  if (!compact) {
+    throw new Error('VERTEX_SERVICE_ACCOUNT is empty');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(compact, 'base64').toString('utf8'));
+  } catch {
+    throw new Error(
+      "VERTEX_SERVICE_ACCOUNT is not valid base64 JSON. On Vercel, paste the same single-line base64 string as locally (`base64 -i key.json | tr -d '\\n'`), with no quotes or line breaks.",
+    );
+  }
+  const key = parsed as JWTInput;
+  if (
+    key.type !== 'service_account' ||
+    typeof key.private_key !== 'string' ||
+    !key.private_key.includes('BEGIN PRIVATE KEY')
+  ) {
+    throw new Error(
+      'VERTEX_SERVICE_ACCOUNT JSON is not a service-account key (missing type or private_key).',
+    );
+  }
+  return key;
+}
 
 @Injectable()
 export class VertexService {
   private readonly logger = new Logger(VertexService.name);
   private readonly client: SearchServiceClient;
   private readonly servingConfig: string;
+  private readonly target: VertexTarget;
 
   constructor(
     @Inject(AiConfig.KEY)
@@ -34,6 +118,12 @@ export class VertexService {
       vertexEngineId,
       vertexServingConfigId,
     } = this.aiConf;
+    this.target = {
+      vertexProjectId: String(vertexProjectId),
+      vertexLocation: String(vertexLocation),
+      vertexEngineId: String(vertexEngineId),
+      vertexServingConfigId: String(vertexServingConfigId),
+    };
 
     // https://cloud.google.com/generative-ai-app-builder/docs/locations#specify_a_multi-region_for_your_data_store
     const apiEndpoint =
@@ -41,19 +131,32 @@ export class VertexService {
         ? 'discoveryengine.googleapis.com'
         : `${vertexLocation}-discoveryengine.googleapis.com`;
 
-    this.client = new SearchServiceClient({
-      apiEndpoint,
-      ...this.resolveAuth(),
-    });
+    const auth = this.resolveAuth();
+    this.client = new SearchServiceClient(
+      vertexSearchClientOptions(apiEndpoint, auth.clientOptions),
+      gaxFallback,
+    );
 
     this.servingConfig =
       this.client.projectLocationCollectionEngineServingConfigPath(
-        String(vertexProjectId),
-        String(vertexLocation),
+        this.target.vertexProjectId,
+        this.target.vertexLocation,
         DEFAULT_COLLECTION_ID,
-        String(vertexEngineId),
-        String(vertexServingConfigId),
+        this.target.vertexEngineId,
+        this.target.vertexServingConfigId,
       );
+
+    this.logger.log(
+      `Vertex AI Search client: ${describeVertexTarget(this.target)} auth=${auth.mode} transport=${VERTEX_SEARCH_TRANSPORT}`,
+    );
+    if (
+      auth.keyProjectId &&
+      auth.keyProjectId !== this.target.vertexProjectId
+    ) {
+      this.logger.warn(
+        `VERTEX_SERVICE_ACCOUNT project_id (${auth.keyProjectId}) differs from VERTEX_PROJECT_ID (${this.target.vertexProjectId})`,
+      );
+    }
   }
 
   async search(
@@ -75,13 +178,29 @@ export class VertexService {
         // all, which can mean many sequential requests for a single call.
         { autoPaginate: false },
       );
-      return {
-        results,
+      const page: VertexSearchResult = {
+        results: results ?? [],
         nextPageToken: response.nextPageToken || undefined,
         totalSize: response.totalSize ?? undefined,
+        attributionToken: response.attributionToken ?? undefined,
       };
+      if (page.results.length === 0) {
+        this.logger.warn(
+          vertexEmptyPageLog(this.target, {
+            totalSize: page.totalSize,
+            attributionToken: page.attributionToken,
+            queryChars: query.length,
+            hasNextPage: Boolean(page.nextPageToken),
+          }),
+        );
+      }
+      return page;
     } catch (error) {
-      this.logger.error(`Vertex search failed for query "${query}"`, error);
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Vertex AI Search failed (${describeVertexTarget(this.target)}, queryChars=${query.length}): ${message}`,
+        error,
+      );
       throw new RequestException(
         'Vertex AI search request failed',
         HttpStatus.BAD_GATEWAY,
@@ -92,26 +211,30 @@ export class VertexService {
 
   // Service-account credentials take priority; VERTEX_API_KEY is the
   // fallback for searchLite against public website data stores.
-  private resolveAuth() {
+  private resolveAuth(): {
+    mode: 'service_account' | 'api_key' | 'adc';
+    clientOptions:
+      { credentials: JWTInput } | { apiKey: string } | Record<string, never>;
+    keyProjectId?: string;
+  } {
     const { vertexServiceAccount, vertexApiKey } = this.aiConf;
 
     if (vertexServiceAccount) {
-      // `credentials` is flagged deprecated by google-auth-library over the
-      // risk of loading an *untrusted* credential config; ours comes from
-      // our own env var, not an external source, so that risk doesn't apply.
-      // (The suggested `auth:` alternative doesn't type-check here: gax
-      // bundles its own nested google-auth-library, whose GoogleAuth class
-      // isn't structurally assignable to this package's.)
-      const credentials = JSON.parse(
-        Buffer.from(vertexServiceAccount, 'base64').toString('utf8'),
-      ) as JWTInput;
-      return { credentials };
+      const credentials = decodeVertexServiceAccount(vertexServiceAccount);
+      return {
+        mode: 'service_account',
+        clientOptions: { credentials },
+        keyProjectId:
+          typeof credentials.project_id === 'string'
+            ? credentials.project_id
+            : undefined,
+      };
     }
 
     if (vertexApiKey) {
-      return { apiKey: vertexApiKey };
+      return { mode: 'api_key', clientOptions: { apiKey: vertexApiKey } };
     }
 
-    return {};
+    return { mode: 'adc', clientOptions: {} };
   }
 }
