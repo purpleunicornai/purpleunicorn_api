@@ -79,6 +79,7 @@ import {
   isExhausted,
   mergeSearchProgress,
   parseSearchProgress,
+  planSearchRun,
   SearchProgress,
   SearchProgressPatch,
   withSearchProgress,
@@ -1004,6 +1005,58 @@ export class SearchService {
       .filter((match) => match.similarity > 0)
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, limit);
+  }
+
+  // Atomically decide and record a start/resume/deeper, locking the filter
+  // row so two overlapping Vercel requests cannot both run. `already-running`
+  // is only used when `rejectFreshRunningWithinMs` is set (inline on Vercel).
+  async prepareSearchRun(
+    filterId: string,
+    {
+      restart = false,
+      deeper = false,
+      rejectFreshRunningWithinMs,
+    }: {
+      restart?: boolean;
+      deeper?: boolean;
+      rejectFreshRunningWithinMs?: number;
+    },
+  ): Promise<'claimed' | 'already-running' | 'noop'> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT uid FROM role_filters WHERE uid = ${filterId}::uuid FOR UPDATE`,
+      );
+      const row = await tx.role_filters.findUnique({
+        where: { uid: filterId },
+        select: { metadata: true },
+      });
+      const progress = parseSearchProgress(row?.metadata);
+      const runningFresh =
+        rejectFreshRunningWithinMs != null &&
+        progress?.status === 'running' &&
+        Date.now() - Date.parse(progress.updatedAt) <
+          rejectFreshRunningWithinMs;
+      const canBroaden =
+        deeper && !restart ? await this.canBroaden(filterId) : false;
+      const plan = planSearchRun(progress, {
+        restart,
+        deeper,
+        canBroaden,
+        runningFresh,
+      });
+      if (plan.action !== 'claimed') return plan.action;
+      const next = mergeSearchProgress(progress, plan.patch);
+      await tx.role_filters.update({
+        where: { uid: filterId },
+        data: {
+          metadata: withSearchProgress(
+            row?.metadata,
+            next,
+          ) as Prisma.InputJsonObject,
+        },
+      });
+      return 'claimed';
+    });
   }
 
   async canBroaden(filterId: string): Promise<boolean> {

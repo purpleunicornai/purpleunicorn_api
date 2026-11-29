@@ -140,8 +140,10 @@ export class VertexSearchService {
         pageSize,
         vertexToken,
       );
+      const extracted = extractProfiles(vertexPage.results);
+      this.logPage('single', plan.query.length, vertexPage, extracted);
       return this.collectPage({
-        extracted: extractProfiles(vertexPage.results),
+        extracted,
         filters,
         page,
         seen,
@@ -193,6 +195,28 @@ export class VertexSearchService {
       },
       estimatedTotal: sumDefined(localPage?.totalSize, remotePage?.totalSize),
     });
+  }
+
+  private logPage(
+    kind: 'single' | 'split',
+    queryChars: number,
+    vertexPage: {
+      results: unknown[];
+      totalSize?: number;
+      attributionToken?: string;
+      nextPageToken?: string;
+    },
+    extracted: Candidate[],
+  ): void {
+    const raw = vertexPage.results.length;
+    this.logger.debug(
+      `Vertex ${kind} page: raw=${raw} extracted=${extracted.length} totalSize=${vertexPage.totalSize ?? 'n/a'} queryChars=${queryChars} hasNextPage=${Boolean(vertexPage.nextPageToken)}`,
+    );
+    if (raw > 0 && extracted.length === 0) {
+      this.logger.warn(
+        `Vertex AI Search returned ${raw} hits but none were extractable LinkedIn profiles (totalSize=${vertexPage.totalSize ?? 'n/a'}, attributionToken=${vertexPage.attributionToken ?? 'n/a'}, queryChars=${queryChars})`,
+      );
+    }
   }
 
   private collectPage({

@@ -57,7 +57,7 @@ export class GithubSearchService {
       );
       return (response.data.items ?? []).map((user) => this.toSearchItem(user));
     } catch (error) {
-      this.logger.debug(
+      this.logger.warn(
         `GitHub search failed: ${error instanceof Error ? error.message : String(error)}`,
       );
       return [];
