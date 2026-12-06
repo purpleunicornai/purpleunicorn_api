@@ -103,6 +103,11 @@ export type role_result = Prisma.role_resultModel
  */
 export type role_result_score_breakdown = Prisma.role_result_score_breakdownModel
 /**
+ * Model role_search_query
+ * 
+ */
+export type role_search_query = Prisma.role_search_queryModel
+/**
  * Model roles
  * 
  */

@@ -1,4 +1,5 @@
 import { LINKEDIN_PROFILE_SITE } from '../../common/constants/google';
+import { MAX_OR_TERMS } from './llm-search-query';
 import { buildSearchQuery, planSearchQueries } from './build-search-query';
 import { CriterionExpansions } from './criterion-expansions';
 import { ParsedRoleFilters } from './role-filter-parser';
@@ -100,7 +101,7 @@ describe('buildSearchQuery', () => {
     ).toBe(`${sitesGroup} -"Acme" -"Globex"`);
   });
 
-  it('splits education into a qualifications group and an institutions group, with aliases', () => {
+  it('does not require a degree: only the institutions narrow the query', () => {
     expect(
       buildSearchQuery(
         emptyFilters({
@@ -113,9 +114,30 @@ describe('buildSearchQuery', () => {
           ],
         }),
       ),
-    ).toBe(
-      `${sitesGroup} ("CA(SA)" OR "Chartered Accountant" OR "SAICA") ("Wits" OR "UJ")`,
+    ).toBe(`${sitesGroup} ("Wits" OR "UJ")`);
+  });
+
+  it('drops long phrases but keeps the first when every term is long', () => {
+    const skills = (terms: string[]) =>
+      emptyFilters({ skills: [essential(terms)] });
+    expect(
+      buildSearchQuery(
+        skills(['React', 'led a large frontend migration programme']),
+      ),
+    ).toBe(`${sitesGroup} ("React")`);
+    expect(
+      buildSearchQuery(skills(['one two three four five', 'a b c d e f'])),
+    ).toBe(`${sitesGroup} ("one two three four five")`);
+  });
+
+  it('caps an OR group at the maximum number of terms', () => {
+    const terms = Array.from({ length: MAX_OR_TERMS + 5 }, (_, i) => `t${i}`);
+    const query = buildSearchQuery(
+      emptyFilters({ skills: [essential(terms)] }),
     );
+    expect(query.match(/ OR /g)).toHaveLength(MAX_OR_TERMS - 1);
+    expect(query).toContain('"t0"');
+    expect(query).not.toContain(`"t${MAX_OR_TERMS}"`);
   });
 
   it('omits experience minYears and optional location or education', () => {

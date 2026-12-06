@@ -4,7 +4,8 @@ import {
   ExpansionCategory,
   termsForSeed,
 } from './criterion-expansions';
-import { countryName, qualificationAliases } from './filter-terms';
+import { countryName } from './filter-terms';
+import { MAX_OR_TERMS } from './llm-search-query';
 import {
   ParsedCompanies,
   ParsedEducation,
@@ -13,6 +14,12 @@ import {
   ParsedRoleFilters,
 } from './role-filter-parser';
 import { locationMatters, remoteAllowed } from './work-types';
+
+// The rule-based builder, also the fallback when the LLM query (see
+// llm-search-query.ts) isn't usable. Kept broad: long phrases are dropped,
+// OR groups are capped, and education is left to scoring rather than
+// required.
+const MAX_PHRASE_WORDS = 4;
 
 // Turns parsed role filters into a boolean Vertex query: an unparenthesized
 // `site:linkedin.com/in` operator, then one quoted-OR group per mandatory
@@ -112,7 +119,16 @@ function orGroup(terms: string[]): string {
     seen.add(key);
     unique.push(trimmed);
   }
-  return unique.length > 0 ? `(${unique.map(quoteTerm).join(' OR ')})` : '';
+  // Long phrases rarely match a profile verbatim; keep the first term if
+  // they are all long so the group still constrains something.
+  const short = unique.filter(
+    (term) => term.split(/\s+/).length <= MAX_PHRASE_WORDS,
+  );
+  const kept = (short.length > 0 ? short : unique.slice(0, 1)).slice(
+    0,
+    MAX_OR_TERMS,
+  );
+  return kept.length > 0 ? `(${kept.map(quoteTerm).join(' OR ')})` : '';
 }
 
 function excludeTerms(terms: string[]): string {
@@ -222,19 +238,15 @@ function buildCompanyClauses(
   });
 }
 
+// Qualifications are not required (scoring weighs them); only a mandatory
+// institution include/exclude list narrows the query.
 function buildEducationClauses(
   education: ParsedFilterRow<ParsedEducation>[],
 ): string[] {
-  return education.filter(isMandatory).flatMap((row) => {
-    const { qualifications, institutions, institutionType } = row.value;
-    const aliased = qualifications.flatMap((qualification) =>
-      qualificationAliases(qualification),
-    );
-    return [
-      orGroup(aliased),
-      institutionType === 'exclude'
-        ? excludeTerms(institutions)
-        : orGroup(institutions),
-    ];
+  return education.filter(isMandatory).map((row) => {
+    const { institutions, institutionType } = row.value;
+    return institutionType === 'exclude'
+      ? excludeTerms(institutions)
+      : orGroup(institutions);
   });
 }

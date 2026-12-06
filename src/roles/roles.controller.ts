@@ -248,6 +248,16 @@ export class RolesController {
     return this.rolesService.searchHistory(requireOrgId(auth), auth.userId);
   }
 
+  // Overview KPIs: counts and averages already stored for this role.
+  @Get('/:roleId/stats')
+  getStats(
+    @Param('roleId') roleId: string,
+    @CurrentAuth() auth: ClerkAuthContext,
+  ) {
+    const orgId = requireOrgId(auth);
+    return this.rolesService.getStats(roleId, orgId, auth.userId);
+  }
+
   // Every result for the role's active filter set, best match first, or for
   // one past run with `?run=<id>` from search history.
   @Get('/:roleId/results')

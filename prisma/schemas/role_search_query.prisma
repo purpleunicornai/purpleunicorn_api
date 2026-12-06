@@ -1,0 +1,23 @@
+enum SearchQuerySource {
+  llm
+  rule_based_fallback
+}
+
+// The Boolean query string actually sent to Vertex for a search run (one
+// role_filters row is one run), kept so a recruiter can review it later.
+// A run has one row per executed query: a Look deeper pass adds its own, and
+// a location+remote split adds two. `model` is the reasoning model that
+// wrote an `llm` query (null for the rule-based fallback); `input` is the
+// filter snapshot the query was built from.
+model role_search_query {
+  uid            String            @id @unique @default(uuid()) @db.Uuid
+  created        DateTime          @default(now()) @db.Timestamptz(3)
+  role_filter_id String            @db.Uuid
+  role_filter    role_filters      @relation(fields: [role_filter_id], references: [uid], onDelete: Cascade)
+  query          String
+  source         SearchQuerySource
+  model          String?
+  input          Json?             @db.JsonB
+
+  @@index([role_filter_id, created])
+}

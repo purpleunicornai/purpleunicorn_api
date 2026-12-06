@@ -252,4 +252,38 @@ describe('VertexSearchService', () => {
     expect(second.items.map((item) => item.page)).toEqual([2]);
     expect(second.nextPageToken).toBeUndefined();
   });
+
+  it('runs an LLM query override as a single query and reports the queries it ran', async () => {
+    vertexService.search.mockResolvedValue({ results: [result('a')] });
+
+    const page = await service.searchRolePage(
+      essentialLocation('Cape Town', true),
+      'Analyst',
+      null,
+      undefined,
+      'site:linkedin.com/in ("analyst")',
+    );
+
+    expect(vertexService.search).toHaveBeenCalledTimes(1);
+    expect(vertexService.search).toHaveBeenCalledWith(
+      'site:linkedin.com/in ("analyst")',
+      20,
+      undefined,
+    );
+    expect(page.queries).toEqual(['site:linkedin.com/in ("analyst")']);
+  });
+
+  it('reports both queries of a location+remote split when there is no override', async () => {
+    vertexService.search.mockResolvedValue({ results: [] });
+
+    const page = await service.searchRolePage(
+      essentialLocation('Cape Town', true),
+      'Analyst',
+      null,
+    );
+
+    expect(page.queries).toHaveLength(2);
+    expect(page.queries[0]).toContain('"Cape Town"');
+    expect(page.queries[1]).toContain('"remote"');
+  });
 });

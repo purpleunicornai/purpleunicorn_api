@@ -7,6 +7,7 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    // CLI (db push) needs a session connection; the 6543 transaction pooler breaks prepared statements.
+    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
   },
 });

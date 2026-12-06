@@ -17,6 +17,7 @@ model role_filters {
   score_breakdowns  role_result_score_breakdown[]
   logs              organization_log[]            @relation("RoleFilterLogs")
   role_filter_items role_filter_item[]
+  search_queries    role_search_query[]
   search_run_by     String?
   search_run_by_id  String?
 

@@ -92,6 +92,9 @@ function buildStoredFilterSet(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const RULE_QUERY = 'site:linkedin.com/in ("Developer")';
+const LLM_QUERY = 'site:linkedin.com/in ("developer" OR "engineer")';
+
 function buildVertexSearchService(): jest.Mocked<VertexSearchService> {
   return {
     search: jest.fn().mockResolvedValue([]),
@@ -100,6 +103,7 @@ function buildVertexSearchService(): jest.Mocked<VertexSearchService> {
       page: 1,
       skippedDuplicates: 0,
       filteredOutByLocation: 0,
+      queries: [RULE_QUERY],
     }),
   } as unknown as jest.Mocked<VertexSearchService>;
 }
@@ -118,6 +122,10 @@ function buildGeminiService(): jest.Mocked<GeminiService> {
     scoreCandidates: jest.fn().mockResolvedValue({ scores: [], tokensUsed: 0 }),
     researchCandidate: jest.fn(),
     expandSearchTerms: jest.fn(),
+    // Unusable output by default, so runs use the rule-based query.
+    generateSearchQuery: jest
+      .fn()
+      .mockResolvedValue({ query: '', tokensUsed: 0 }),
   } as unknown as jest.Mocked<GeminiService>;
 }
 
@@ -184,6 +192,10 @@ function buildPrisma() {
       findMany: jest.fn().mockResolvedValue([]),
       deleteMany: jest.fn(),
       createMany: jest.fn(),
+    },
+    role_search_query: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -2564,6 +2576,7 @@ describe('SearchService', () => {
         estimatedTotal: 1240,
         skippedDuplicates: 3,
         filteredOutByLocation: 2,
+        queries: [RULE_QUERY],
       });
       githubSearchService.search.mockResolvedValue(items(5, 20));
 
@@ -2581,6 +2594,7 @@ describe('SearchService', () => {
         expect.anything(),
         'Fullstack Developer',
         null,
+        undefined,
         undefined,
       );
       expect(existingCandidateSearchService.findCandidates).toHaveBeenCalled();
@@ -2617,6 +2631,144 @@ describe('SearchService', () => {
       expect(prisma.role_filters.updateMany).toHaveBeenCalledTimes(1);
     });
 
+    describe('search query', () => {
+      const pageOne = (queries: string[] = [RULE_QUERY]) =>
+        vertexSearchService.searchRolePage.mockResolvedValue({
+          items: items(1),
+          page: 1,
+          skippedDuplicates: 0,
+          filteredOutByLocation: 0,
+          queries,
+        });
+      const overrideArg = () =>
+        vertexSearchService.searchRolePage.mock.calls[0][4];
+
+      it('runs the LLM query and saves it with its source, model and filter snapshot', async () => {
+        withMetadata({});
+        prisma.role_filters.findFirst.mockResolvedValue(
+          buildStoredFilterSet({
+            role_filter_items: [
+              buildFilterItem(),
+              buildFilterItem({
+                category: 'industry',
+                value: 'Advertising',
+                list_value: [],
+              }),
+            ],
+          }),
+        );
+        geminiService.generateSearchQuery.mockResolvedValue({
+          query: ` ${LLM_QUERY}\n`,
+          tokensUsed: 10,
+        });
+        pageOne([LLM_QUERY]);
+
+        await run({}, 'Account Manager').outcome;
+
+        expect(geminiService.generateSearchQuery).toHaveBeenCalledWith(
+          {
+            input: expect.objectContaining({
+              roleName: 'Account Manager',
+              industry: 'Advertising',
+              skills: [['React', 'Node.js']],
+            }),
+          },
+          { model: 'gemini-3.5-flash' },
+        );
+        expect(overrideArg()).toBe(LLM_QUERY);
+        expect(prisma.role_search_query.createMany).toHaveBeenCalledWith({
+          data: [
+            {
+              role_filter_id: 'filter-1',
+              query: LLM_QUERY,
+              source: 'llm',
+              model: 'gemini-3.5-flash',
+              input: expect.objectContaining({ industry: 'Advertising' }),
+            },
+          ],
+        });
+      });
+
+      it('falls back to the rule-based query when the LLM output is invalid', async () => {
+        withMetadata({});
+        geminiService.generateSearchQuery.mockResolvedValue({
+          query: 'Here is your query: ("developer" OR',
+          tokensUsed: 10,
+        });
+        pageOne();
+
+        await run().outcome;
+
+        expect(overrideArg()).toBeUndefined();
+        expect(prisma.role_search_query.createMany).toHaveBeenCalledWith({
+          data: [
+            expect.objectContaining({
+              query: RULE_QUERY,
+              source: 'rule_based_fallback',
+              model: null,
+            }),
+          ],
+        });
+      });
+
+      it('falls back to the rule-based query when the LLM call fails', async () => {
+        withMetadata({});
+        geminiService.generateSearchQuery.mockRejectedValue(
+          new Error('timeout'),
+        );
+        pageOne(['site:linkedin.com/in (a)', 'site:linkedin.com/in (b)']);
+
+        const outcome = await run().outcome;
+
+        expect(outcome.kind).toBe('done');
+        expect(overrideArg()).toBeUndefined();
+        expect(
+          prisma.role_search_query.createMany.mock.calls[0][0].data.map(
+            (row: { source: string }) => row.source,
+          ),
+        ).toEqual(['rule_based_fallback', 'rule_based_fallback']);
+      });
+
+      it('still searches when saving the query fails', async () => {
+        withMetadata({});
+        prisma.role_search_query.createMany.mockRejectedValue(
+          new Error('db down'),
+        );
+        pageOne();
+
+        expect((await run().outcome).kind).toBe('done');
+      });
+
+      it('reuses the page 1 LLM query on later pages without asking the model or logging again', async () => {
+        withMetadata(progressOf(1, nextToken));
+        prisma.role_search_query.findFirst.mockResolvedValue({
+          query: LLM_QUERY,
+          source: 'llm',
+        });
+        pageOne([LLM_QUERY]);
+
+        await run().outcome;
+
+        expect(geminiService.generateSearchQuery).not.toHaveBeenCalled();
+        expect(overrideArg()).toBe(LLM_QUERY);
+        expect(prisma.role_search_query.createMany).not.toHaveBeenCalled();
+      });
+
+      it('keeps using the rule-based query on later pages when page 1 fell back', async () => {
+        withMetadata(progressOf(1, nextToken));
+        prisma.role_search_query.findFirst.mockResolvedValue({
+          query: RULE_QUERY,
+          source: 'rule_based_fallback',
+        });
+        pageOne();
+
+        await run().outcome;
+
+        expect(geminiService.generateSearchQuery).not.toHaveBeenCalled();
+        expect(overrideArg()).toBeUndefined();
+      });
+    });
+
     it('continues from the stored token without re-running existing candidates or GitHub', async () => {
       withMetadata(progressOf(3, nextToken));
       vertexSearchService.searchRolePage.mockResolvedValue({
@@ -2625,6 +2777,7 @@ describe('SearchService', () => {
         nextPageToken: undefined,
         skippedDuplicates: 0,
         filteredOutByLocation: 0,
+        queries: [RULE_QUERY],
       });
 
       const { outcome } = run();
@@ -2637,6 +2790,7 @@ describe('SearchService', () => {
         undefined,
         null,
         parseSearchPageToken(nextToken),
+        undefined,
       );
       expect(
         existingCandidateSearchService.findCandidates,
@@ -2666,6 +2820,7 @@ describe('SearchService', () => {
         expect.anything(),
         undefined,
         null,
+        undefined,
         undefined,
       );
       expect(existingCandidateSearchService.findCandidates).toHaveBeenCalled();
@@ -2699,6 +2854,7 @@ describe('SearchService', () => {
         nextPageToken: nextToken,
         skippedDuplicates: 0,
         filteredOutByLocation: 0,
+        queries: [RULE_QUERY],
       });
       prisma.candidate_source.findMany.mockResolvedValue([
         { url: 'https://linkedin.com/in/candidate-0' },
@@ -2744,6 +2900,7 @@ describe('SearchService', () => {
         nextPageToken: undefined,
         skippedDuplicates: 0,
         filteredOutByLocation: 0,
+        queries: [RULE_QUERY],
       });
 
       await run().outcome;
@@ -2761,6 +2918,7 @@ describe('SearchService', () => {
         nextPageToken: 'later',
         skippedDuplicates: 0,
         filteredOutByLocation: 0,
+        queries: [RULE_QUERY],
       });
       let stop = false;
       geminiService.formatCandidates.mockImplementation(() => {

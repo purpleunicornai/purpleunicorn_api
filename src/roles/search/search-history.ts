@@ -26,6 +26,13 @@ export type HistoryFilterSet = {
   search_run_by: string | null;
   search_run_by_id: string | null;
   metadata: unknown;
+  // The Boolean queries sent to Vertex for this run, oldest first.
+  search_queries?: {
+    query: string;
+    source: 'llm' | 'rule_based_fallback';
+    model: string | null;
+    created: Date;
+  }[];
   role: { name: string; project_id: string; project: { name: string } };
   role_filter_items: HistoryItem[];
 };
@@ -34,6 +41,13 @@ export type HistoryResult = {
   filter_id: string | null;
   candidate_uid: string | null;
   score: number | null;
+};
+
+export type SearchRunQuery = {
+  query: string;
+  source: 'llm' | 'rule_based_fallback';
+  model: string | null;
+  createdAt: string;
 };
 
 export type SearchRun = {
@@ -57,6 +71,7 @@ export type SearchRun = {
   // A run is one plan search; a failed one isn't counted. Never credits.
   searchesUsed: 0 | 1;
   brief: string;
+  queries: SearchRunQuery[];
   added: string[];
   removed: string[];
 };
@@ -148,6 +163,12 @@ export function toSearchRuns(
       newCandidates: mine.filter((r) => !before.has(r.candidate_uid)).length,
       searchesUsed: status === 'failed' ? 0 : 1,
       brief: terms.join(', '),
+      queries: (set.search_queries ?? []).map((q) => ({
+        query: q.query,
+        source: q.source,
+        model: q.model,
+        createdAt: q.created.toISOString(),
+      })),
       added: previous ? terms.filter((t) => !previousTerms.includes(t)) : [],
       removed: previousTerms.filter((t) => !terms.includes(t)),
     };

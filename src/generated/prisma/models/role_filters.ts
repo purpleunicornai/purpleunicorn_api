@@ -223,6 +223,7 @@ export type role_filtersWhereInput = {
   score_breakdowns?: Prisma.Role_result_score_breakdownListRelationFilter
   logs?: Prisma.Organization_logListRelationFilter
   role_filter_items?: Prisma.Role_filter_itemListRelationFilter
+  search_queries?: Prisma.Role_search_queryListRelationFilter
 }
 
 export type role_filtersOrderByWithRelationInput = {
@@ -241,6 +242,7 @@ export type role_filtersOrderByWithRelationInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownOrderByRelationAggregateInput
   logs?: Prisma.organization_logOrderByRelationAggregateInput
   role_filter_items?: Prisma.role_filter_itemOrderByRelationAggregateInput
+  search_queries?: Prisma.role_search_queryOrderByRelationAggregateInput
 }
 
 export type role_filtersWhereUniqueInput = Prisma.AtLeast<{
@@ -262,6 +264,7 @@ export type role_filtersWhereUniqueInput = Prisma.AtLeast<{
   score_breakdowns?: Prisma.Role_result_score_breakdownListRelationFilter
   logs?: Prisma.Organization_logListRelationFilter
   role_filter_items?: Prisma.Role_filter_itemListRelationFilter
+  search_queries?: Prisma.Role_search_queryListRelationFilter
 }, "uid" | "uid">
 
 export type role_filtersOrderByWithAggregationInput = {
@@ -311,6 +314,7 @@ export type role_filtersCreateInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateInput = {
@@ -328,6 +332,7 @@ export type role_filtersUncheckedCreateInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUpdateInput = {
@@ -345,6 +350,7 @@ export type role_filtersUpdateInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateInput = {
@@ -362,6 +368,7 @@ export type role_filtersUncheckedUpdateInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersCreateManyInput = {
@@ -444,6 +451,11 @@ export type role_filtersMinOrderByAggregateInput = {
   search_run_by_id?: Prisma.SortOrder
 }
 
+export type Role_filtersScalarRelationFilter = {
+  is?: Prisma.role_filtersWhereInput
+  isNot?: Prisma.role_filtersWhereInput
+}
+
 export type Role_filtersListRelationFilter = {
   every?: Prisma.role_filtersWhereInput
   some?: Prisma.role_filtersWhereInput
@@ -518,6 +530,20 @@ export type role_filtersUpdateOneWithoutScore_breakdownsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.role_filtersUpdateToOneWithWhereWithoutScore_breakdownsInput, Prisma.role_filtersUpdateWithoutScore_breakdownsInput>, Prisma.role_filtersUncheckedUpdateWithoutScore_breakdownsInput>
 }
 
+export type role_filtersCreateNestedOneWithoutSearch_queriesInput = {
+  create?: Prisma.XOR<Prisma.role_filtersCreateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedCreateWithoutSearch_queriesInput>
+  connectOrCreate?: Prisma.role_filtersCreateOrConnectWithoutSearch_queriesInput
+  connect?: Prisma.role_filtersWhereUniqueInput
+}
+
+export type role_filtersUpdateOneRequiredWithoutSearch_queriesNestedInput = {
+  create?: Prisma.XOR<Prisma.role_filtersCreateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedCreateWithoutSearch_queriesInput>
+  connectOrCreate?: Prisma.role_filtersCreateOrConnectWithoutSearch_queriesInput
+  upsert?: Prisma.role_filtersUpsertWithoutSearch_queriesInput
+  connect?: Prisma.role_filtersWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.role_filtersUpdateToOneWithWhereWithoutSearch_queriesInput, Prisma.role_filtersUpdateWithoutSearch_queriesInput>, Prisma.role_filtersUncheckedUpdateWithoutSearch_queriesInput>
+}
+
 export type role_filtersCreateNestedManyWithoutRoleInput = {
   create?: Prisma.XOR<Prisma.role_filtersCreateWithoutRoleInput, Prisma.role_filtersUncheckedCreateWithoutRoleInput> | Prisma.role_filtersCreateWithoutRoleInput[] | Prisma.role_filtersUncheckedCreateWithoutRoleInput[]
   connectOrCreate?: Prisma.role_filtersCreateOrConnectWithoutRoleInput | Prisma.role_filtersCreateOrConnectWithoutRoleInput[]
@@ -574,6 +600,7 @@ export type role_filtersCreateWithoutLogsInput = {
   role_results?: Prisma.role_resultCreateNestedManyWithoutRole_filterInput
   score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateWithoutLogsInput = {
@@ -590,6 +617,7 @@ export type role_filtersUncheckedCreateWithoutLogsInput = {
   role_results?: Prisma.role_resultUncheckedCreateNestedManyWithoutRole_filterInput
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersCreateOrConnectWithoutLogsInput = {
@@ -622,6 +650,7 @@ export type role_filtersUpdateWithoutLogsInput = {
   role_results?: Prisma.role_resultUpdateManyWithoutRole_filterNestedInput
   score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateWithoutLogsInput = {
@@ -638,6 +667,7 @@ export type role_filtersUncheckedUpdateWithoutLogsInput = {
   role_results?: Prisma.role_resultUncheckedUpdateManyWithoutRole_filterNestedInput
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersCreateWithoutRole_filter_itemsInput = {
@@ -654,6 +684,7 @@ export type role_filtersCreateWithoutRole_filter_itemsInput = {
   role_results?: Prisma.role_resultCreateNestedManyWithoutRole_filterInput
   score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateWithoutRole_filter_itemsInput = {
@@ -670,6 +701,7 @@ export type role_filtersUncheckedCreateWithoutRole_filter_itemsInput = {
   role_results?: Prisma.role_resultUncheckedCreateNestedManyWithoutRole_filterInput
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersCreateOrConnectWithoutRole_filter_itemsInput = {
@@ -702,6 +734,7 @@ export type role_filtersUpdateWithoutRole_filter_itemsInput = {
   role_results?: Prisma.role_resultUpdateManyWithoutRole_filterNestedInput
   score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateWithoutRole_filter_itemsInput = {
@@ -718,6 +751,7 @@ export type role_filtersUncheckedUpdateWithoutRole_filter_itemsInput = {
   role_results?: Prisma.role_resultUncheckedUpdateManyWithoutRole_filterNestedInput
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersCreateWithoutRole_resultsInput = {
@@ -734,6 +768,7 @@ export type role_filtersCreateWithoutRole_resultsInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateWithoutRole_resultsInput = {
@@ -750,6 +785,7 @@ export type role_filtersUncheckedCreateWithoutRole_resultsInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersCreateOrConnectWithoutRole_resultsInput = {
@@ -782,6 +818,7 @@ export type role_filtersUpdateWithoutRole_resultsInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateWithoutRole_resultsInput = {
@@ -798,6 +835,7 @@ export type role_filtersUncheckedUpdateWithoutRole_resultsInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersCreateWithoutScore_breakdownsInput = {
@@ -814,6 +852,7 @@ export type role_filtersCreateWithoutScore_breakdownsInput = {
   role_results?: Prisma.role_resultCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateWithoutScore_breakdownsInput = {
@@ -830,6 +869,7 @@ export type role_filtersUncheckedCreateWithoutScore_breakdownsInput = {
   role_results?: Prisma.role_resultUncheckedCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersCreateOrConnectWithoutScore_breakdownsInput = {
@@ -862,6 +902,7 @@ export type role_filtersUpdateWithoutScore_breakdownsInput = {
   role_results?: Prisma.role_resultUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateWithoutScore_breakdownsInput = {
@@ -876,6 +917,91 @@ export type role_filtersUncheckedUpdateWithoutScore_breakdownsInput = {
   search_run_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   search_run_by_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role_results?: Prisma.role_resultUncheckedUpdateManyWithoutRole_filterNestedInput
+  logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
+  role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
+}
+
+export type role_filtersCreateWithoutSearch_queriesInput = {
+  uid?: string
+  created?: Date | string
+  updated?: Date | string
+  archived?: boolean
+  archived_at?: Date | string | null
+  search_run_date?: Date | string | null
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  search_run_by?: string | null
+  search_run_by_id?: string | null
+  role: Prisma.rolesCreateNestedOneWithoutRole_filtersInput
+  role_results?: Prisma.role_resultCreateNestedManyWithoutRole_filterInput
+  score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
+  logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
+  role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+}
+
+export type role_filtersUncheckedCreateWithoutSearch_queriesInput = {
+  uid?: string
+  created?: Date | string
+  updated?: Date | string
+  role_id: string
+  archived?: boolean
+  archived_at?: Date | string | null
+  search_run_date?: Date | string | null
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  search_run_by?: string | null
+  search_run_by_id?: string | null
+  role_results?: Prisma.role_resultUncheckedCreateNestedManyWithoutRole_filterInput
+  score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
+  logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
+  role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+}
+
+export type role_filtersCreateOrConnectWithoutSearch_queriesInput = {
+  where: Prisma.role_filtersWhereUniqueInput
+  create: Prisma.XOR<Prisma.role_filtersCreateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedCreateWithoutSearch_queriesInput>
+}
+
+export type role_filtersUpsertWithoutSearch_queriesInput = {
+  update: Prisma.XOR<Prisma.role_filtersUpdateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedUpdateWithoutSearch_queriesInput>
+  create: Prisma.XOR<Prisma.role_filtersCreateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedCreateWithoutSearch_queriesInput>
+  where?: Prisma.role_filtersWhereInput
+}
+
+export type role_filtersUpdateToOneWithWhereWithoutSearch_queriesInput = {
+  where?: Prisma.role_filtersWhereInput
+  data: Prisma.XOR<Prisma.role_filtersUpdateWithoutSearch_queriesInput, Prisma.role_filtersUncheckedUpdateWithoutSearch_queriesInput>
+}
+
+export type role_filtersUpdateWithoutSearch_queriesInput = {
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  created?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archived_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  search_run_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  search_run_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  search_run_by_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.rolesUpdateOneRequiredWithoutRole_filtersNestedInput
+  role_results?: Prisma.role_resultUpdateManyWithoutRole_filterNestedInput
+  score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
+  logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
+  role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+}
+
+export type role_filtersUncheckedUpdateWithoutSearch_queriesInput = {
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  created?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  role_id?: Prisma.StringFieldUpdateOperationsInput | string
+  archived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  archived_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  search_run_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  search_run_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  search_run_by_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role_results?: Prisma.role_resultUncheckedUpdateManyWithoutRole_filterNestedInput
+  score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
 }
@@ -894,6 +1020,7 @@ export type role_filtersCreateWithoutRoleInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersUncheckedCreateWithoutRoleInput = {
@@ -910,6 +1037,7 @@ export type role_filtersUncheckedCreateWithoutRoleInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedCreateNestedManyWithoutRole_filterInput
   logs?: Prisma.organization_logUncheckedCreateNestedManyWithoutRole_filterInput
   role_filter_items?: Prisma.role_filter_itemUncheckedCreateNestedManyWithoutRole_filterInput
+  search_queries?: Prisma.role_search_queryUncheckedCreateNestedManyWithoutRole_filterInput
 }
 
 export type role_filtersCreateOrConnectWithoutRoleInput = {
@@ -980,6 +1108,7 @@ export type role_filtersUpdateWithoutRoleInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateWithoutRoleInput = {
@@ -996,6 +1125,7 @@ export type role_filtersUncheckedUpdateWithoutRoleInput = {
   score_breakdowns?: Prisma.role_result_score_breakdownUncheckedUpdateManyWithoutRole_filterNestedInput
   logs?: Prisma.organization_logUncheckedUpdateManyWithoutRole_filterNestedInput
   role_filter_items?: Prisma.role_filter_itemUncheckedUpdateManyWithoutRole_filterNestedInput
+  search_queries?: Prisma.role_search_queryUncheckedUpdateManyWithoutRole_filterNestedInput
 }
 
 export type role_filtersUncheckedUpdateManyWithoutRoleInput = {
@@ -1020,6 +1150,7 @@ export type Role_filtersCountOutputType = {
   score_breakdowns: number
   logs: number
   role_filter_items: number
+  search_queries: number
 }
 
 export type Role_filtersCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1027,6 +1158,7 @@ export type Role_filtersCountOutputTypeSelect<ExtArgs extends runtime.Types.Exte
   score_breakdowns?: boolean | Role_filtersCountOutputTypeCountScore_breakdownsArgs
   logs?: boolean | Role_filtersCountOutputTypeCountLogsArgs
   role_filter_items?: boolean | Role_filtersCountOutputTypeCountRole_filter_itemsArgs
+  search_queries?: boolean | Role_filtersCountOutputTypeCountSearch_queriesArgs
 }
 
 /**
@@ -1067,6 +1199,13 @@ export type Role_filtersCountOutputTypeCountRole_filter_itemsArgs<ExtArgs extend
   where?: Prisma.role_filter_itemWhereInput
 }
 
+/**
+ * Role_filtersCountOutputType without action
+ */
+export type Role_filtersCountOutputTypeCountSearch_queriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.role_search_queryWhereInput
+}
+
 
 export type role_filtersSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   uid?: boolean
@@ -1084,6 +1223,7 @@ export type role_filtersSelect<ExtArgs extends runtime.Types.Extensions.Internal
   score_breakdowns?: boolean | Prisma.role_filters$score_breakdownsArgs<ExtArgs>
   logs?: boolean | Prisma.role_filters$logsArgs<ExtArgs>
   role_filter_items?: boolean | Prisma.role_filters$role_filter_itemsArgs<ExtArgs>
+  search_queries?: boolean | Prisma.role_filters$search_queriesArgs<ExtArgs>
   _count?: boolean | Prisma.Role_filtersCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["role_filters"]>
 
@@ -1135,6 +1275,7 @@ export type role_filtersInclude<ExtArgs extends runtime.Types.Extensions.Interna
   score_breakdowns?: boolean | Prisma.role_filters$score_breakdownsArgs<ExtArgs>
   logs?: boolean | Prisma.role_filters$logsArgs<ExtArgs>
   role_filter_items?: boolean | Prisma.role_filters$role_filter_itemsArgs<ExtArgs>
+  search_queries?: boolean | Prisma.role_filters$search_queriesArgs<ExtArgs>
   _count?: boolean | Prisma.Role_filtersCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type role_filtersIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1152,6 +1293,7 @@ export type $role_filtersPayload<ExtArgs extends runtime.Types.Extensions.Intern
     score_breakdowns: Prisma.$role_result_score_breakdownPayload<ExtArgs>[]
     logs: Prisma.$organization_logPayload<ExtArgs>[]
     role_filter_items: Prisma.$role_filter_itemPayload<ExtArgs>[]
+    search_queries: Prisma.$role_search_queryPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     uid: string
@@ -1563,6 +1705,7 @@ export interface Prisma__role_filtersClient<T, Null = never, ExtArgs extends run
   score_breakdowns<T extends Prisma.role_filters$score_breakdownsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.role_filters$score_breakdownsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$role_result_score_breakdownPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   logs<T extends Prisma.role_filters$logsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.role_filters$logsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$organization_logPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   role_filter_items<T extends Prisma.role_filters$role_filter_itemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.role_filters$role_filter_itemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$role_filter_itemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  search_queries<T extends Prisma.role_filters$search_queriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.role_filters$search_queriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$role_search_queryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2096,6 +2239,30 @@ export type role_filters$role_filter_itemsArgs<ExtArgs extends runtime.Types.Ext
   take?: number
   skip?: number
   distinct?: Prisma.Role_filter_itemScalarFieldEnum | Prisma.Role_filter_itemScalarFieldEnum[]
+}
+
+/**
+ * role_filters.search_queries
+ */
+export type role_filters$search_queriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the role_search_query
+   */
+  select?: Prisma.role_search_querySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the role_search_query
+   */
+  omit?: Prisma.role_search_queryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.role_search_queryInclude<ExtArgs> | null
+  where?: Prisma.role_search_queryWhereInput
+  orderBy?: Prisma.role_search_queryOrderByWithRelationInput | Prisma.role_search_queryOrderByWithRelationInput[]
+  cursor?: Prisma.role_search_queryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.Role_search_queryScalarFieldEnum | Prisma.Role_search_queryScalarFieldEnum[]
 }
 
 /**

@@ -1,3 +1,4 @@
+import { buildSearchQueryInput } from '../../roles/search/llm-search-query';
 import { encodeBase64Json } from '../../common/utils/base64';
 import { GeminiService } from './gemini.service';
 import { ParsedRoleFilters } from '../../roles/search/role-filter-parser';
@@ -653,6 +654,50 @@ describe('GeminiService', () => {
       );
 
       expect(result.tokensUsed).toBe(0);
+    });
+  });
+
+  describe('generateSearchQuery', () => {
+    const input = buildSearchQueryInput(
+      {
+        jobTitles: [],
+        skills: [],
+        languages: [],
+        companies: [],
+        education: [],
+        industry: {
+          priority: 'ESSENTIAL',
+          nonNegotiable: false,
+          value: 'Advertising',
+        },
+      },
+      'Account Manager',
+    );
+
+    it('asks the configured model with the industry in the prompt, a short timeout and no thinking', async () => {
+      generateText.mockResolvedValue({
+        text: 'site:linkedin.com/in ("a")',
+        usage: { totalTokens: 12 },
+      });
+
+      const result = await service.generateSearchQuery({ input });
+
+      expect(result).toEqual({
+        query: 'site:linkedin.com/in ("a")',
+        tokensUsed: 12,
+      });
+      expect(generateText).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: expect.objectContaining({ modelId: 'gemini-3.5-flash' }),
+          timeout: 15_000,
+          providerOptions: {
+            google: { thinkingConfig: { thinkingBudget: 0 } },
+          },
+        }),
+      );
+      const prompt = generateText.mock.calls[0][0].prompt as string;
+      expect(prompt).toContain('Industry context: "Advertising"');
+      expect(prompt).toContain('Account Manager');
     });
   });
 

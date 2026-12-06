@@ -61,6 +61,7 @@ function buildRolesService(): jest.Mocked<RolesService> {
     findOne: jest.fn(),
     getRole: jest.fn(),
     searchHistory: jest.fn(),
+    getStats: jest.fn(),
     listResults: jest.fn(),
     create: jest.fn(),
     createFilter: jest.fn(),
@@ -797,6 +798,34 @@ describe('RolesController', () => {
         'user-1',
       );
       expect(rolesService.listResults).toHaveBeenCalledWith('role-1', 'f-old');
+    });
+  });
+
+  describe('getStats', () => {
+    it('checks access through the service and returns the role KPIs', async () => {
+      const stats = { candidates: 12, searches: 3 };
+      rolesService.getStats.mockResolvedValue(stats as any);
+
+      const response = await controller.getStats('role-1', buildAuth());
+
+      expect(rolesService.getStats).toHaveBeenCalledWith(
+        'role-1',
+        'org-1',
+        'user-1',
+      );
+      expect(response).toBe(stats);
+    });
+
+    it("doesn't load stats when the caller can't access the role", async () => {
+      rolesService.getStats.mockRejectedValue(
+        new RequestException('Role not found', 404, 'ROLE_NOT_FOUND'),
+      );
+
+      const error = await captureError(
+        controller.getStats('role-1', buildAuth()),
+      );
+
+      expect(error).toBeInstanceOf(RequestException);
     });
   });
 

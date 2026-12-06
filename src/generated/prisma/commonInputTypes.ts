@@ -585,6 +585,23 @@ export type EnumRoleFilterPriorityWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumRoleFilterPriorityFilter<$PrismaModel>
 }
 
+export type EnumSearchQuerySourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.SearchQuerySource | Prisma.EnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  in?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel> | $Enums.SearchQuerySource
+}
+
+export type EnumSearchQuerySourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.SearchQuerySource | Prisma.EnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  in?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSearchQuerySourceWithAggregatesFilter<$PrismaModel> | $Enums.SearchQuerySource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel>
+}
+
 export type NestedUuidFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -1098,6 +1115,23 @@ export type NestedEnumRoleFilterPriorityWithAggregatesFilter<$PrismaModel = neve
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumRoleFilterPriorityFilter<$PrismaModel>
   _max?: Prisma.NestedEnumRoleFilterPriorityFilter<$PrismaModel>
+}
+
+export type NestedEnumSearchQuerySourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.SearchQuerySource | Prisma.EnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  in?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel> | $Enums.SearchQuerySource
+}
+
+export type NestedEnumSearchQuerySourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.SearchQuerySource | Prisma.EnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  in?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SearchQuerySource[] | Prisma.ListEnumSearchQuerySourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSearchQuerySourceWithAggregatesFilter<$PrismaModel> | $Enums.SearchQuerySource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumSearchQuerySourceFilter<$PrismaModel>
 }
 
 
