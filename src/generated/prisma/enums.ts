@@ -142,3 +142,11 @@ export const RoleFilterPriority = {
 } as const
 
 export type RoleFilterPriority = (typeof RoleFilterPriority)[keyof typeof RoleFilterPriority]
+
+
+export const SearchQuerySource = {
+  llm: 'llm',
+  rule_based_fallback: 'rule_based_fallback'
+} as const
+
+export type SearchQuerySource = (typeof SearchQuerySource)[keyof typeof SearchQuerySource]

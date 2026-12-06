@@ -49,6 +49,11 @@ export interface VertexSearchPage {
   filteredOutByLocation: number;
 }
 
+// A role page also reports the query string(s) it ran, for the search log.
+export interface VertexRolePage extends VertexSearchPage {
+  queries: string[];
+}
+
 @Injectable()
 export class VertexSearchService {
   private readonly logger = new Logger(VertexSearchService.name);
@@ -96,29 +101,48 @@ export class VertexSearchService {
 
   // One page of the role's search, for paging through results on demand.
   // Pass the previous page's token back to continue where it left off.
+  // `queryOverride` (an LLM-written query) replaces the rule-based plan and
+  // runs as a single query.
   async searchRolePage(
     filters: ParsedRoleFilters,
     roleName: string | undefined,
     expansions: CriterionExpansions | null,
     pageToken?: SearchPageToken,
-  ): Promise<VertexSearchPage> {
-    const { plan, gated } = await this.prepare(filters, roleName, expansions);
-    return this.searchPage(plan, gated, VERTEX_PAGE_SIZE, pageToken);
+    queryOverride?: string,
+  ): Promise<VertexRolePage> {
+    const { plan, gated } = await this.prepare(
+      filters,
+      roleName,
+      expansions,
+      queryOverride,
+    );
+    const page = await this.searchPage(
+      plan,
+      gated,
+      VERTEX_PAGE_SIZE,
+      pageToken,
+    );
+    return {
+      ...page,
+      queries:
+        plan.kind === 'single'
+          ? [plan.query]
+          : [plan.locationQuery, plan.remoteQuery],
+    };
   }
 
   private async prepare(
     filters: ParsedRoleFilters,
     roleName: string | undefined,
     expansions: CriterionExpansions | null,
+    queryOverride?: string,
   ): Promise<{ plan: SearchQueryPlan; gated: ParsedRoleFilters }> {
     const regionNames = filters.location
       ? await resolveRegionNames(filters.location.value)
       : [];
-    const plan = planSearchQueries(filters, {
-      roleName,
-      expansions,
-      regionNames,
-    });
+    const plan: SearchQueryPlan = queryOverride
+      ? { kind: 'single', query: queryOverride }
+      : planSearchQueries(filters, { roleName, expansions, regionNames });
     return { plan, gated: withResolvedRegions(filters, regionNames) };
   }
 

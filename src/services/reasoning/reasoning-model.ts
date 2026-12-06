@@ -46,6 +46,7 @@ export type ReasoningProvider = {
   | 'parseJobSpec'
   | 'describeRole'
   | 'expandSearchTerms'
+  | 'generateSearchQuery'
 >;
 
 // A provider and the model to call it with. Callers pass `{ model }` on

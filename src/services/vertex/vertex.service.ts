@@ -73,6 +73,41 @@ export function vertexEmptyPageLog(
   );
 }
 
+export type VertexSearchRequestBody = {
+  servingConfig: string;
+  query: string;
+  pageSize: number;
+  pageToken?: string;
+};
+
+export type VertexAuthMode = 'service_account' | 'api_key' | 'adc';
+
+// Opt-in so a local vs Vercel log diff can show the exact SearchRequest
+// and the auth principal. Never include a private key or other secret.
+export function vertexDebugRequestEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return env.VERTEX_DEBUG_REQUEST === '1';
+}
+
+export function vertexDebugRequestLog({
+  request,
+  authMode,
+  clientEmail,
+}: {
+  request: VertexSearchRequestBody;
+  authMode: VertexAuthMode;
+  clientEmail?: string;
+}): string {
+  const principal = clientEmail
+    ? `client_email=${clientEmail}`
+    : 'client_email=n/a';
+  return (
+    `Vertex AI Search request (auth=${authMode} ${principal}): ` +
+    JSON.stringify(request)
+  );
+}
+
 // Decode the base64 service-account JSON. Fail loudly with a message that
 // names the usual Vercel paste mistakes; never include the secret itself.
 export function decodeVertexServiceAccount(raw: string): JWTInput {
@@ -107,6 +142,8 @@ export class VertexService {
   private readonly client: SearchServiceClient;
   private readonly servingConfig: string;
   private readonly target: VertexTarget;
+  private readonly authMode: VertexAuthMode;
+  private readonly clientEmail?: string;
 
   constructor(
     @Inject(AiConfig.KEY)
@@ -132,6 +169,8 @@ export class VertexService {
         : `${vertexLocation}-discoveryengine.googleapis.com`;
 
     const auth = this.resolveAuth();
+    this.authMode = auth.mode;
+    this.clientEmail = auth.clientEmail;
     this.client = new SearchServiceClient(
       vertexSearchClientOptions(apiEndpoint, auth.clientOptions),
       gaxFallback,
@@ -146,8 +185,11 @@ export class VertexService {
         this.target.vertexServingConfigId,
       );
 
+    const authLine = this.clientEmail
+      ? `auth=${this.authMode} client_email=${this.clientEmail}`
+      : `auth=${this.authMode}`;
     this.logger.log(
-      `Vertex AI Search client: ${describeVertexTarget(this.target)} auth=${auth.mode} transport=${VERTEX_SEARCH_TRANSPORT}`,
+      `Vertex AI Search client: ${describeVertexTarget(this.target)} ${authLine} transport=${VERTEX_SEARCH_TRANSPORT}`,
     );
     if (
       auth.keyProjectId &&
@@ -165,13 +207,23 @@ export class VertexService {
     pageToken?: string,
   ): Promise<VertexSearchResult> {
     try {
+      const request: VertexSearchRequestBody = {
+        servingConfig: this.servingConfig,
+        query,
+        pageSize,
+        pageToken,
+      };
+      if (vertexDebugRequestEnabled()) {
+        this.logger.log(
+          vertexDebugRequestLog({
+            request,
+            authMode: this.authMode,
+            clientEmail: this.clientEmail,
+          }),
+        );
+      }
       const [results, , response] = await this.client.search(
-        {
-          servingConfig: this.servingConfig,
-          query,
-          pageSize,
-          pageToken,
-        },
+        request,
         // Warning: Should always disable autoPaginate to avoid iterating
         // through all pages. By default the client returns an iterable that
         // walks every page of results page-by-page until it exhausts them
@@ -212,10 +264,11 @@ export class VertexService {
   // Service-account credentials take priority; VERTEX_API_KEY is the
   // fallback for searchLite against public website data stores.
   private resolveAuth(): {
-    mode: 'service_account' | 'api_key' | 'adc';
+    mode: VertexAuthMode;
     clientOptions:
       { credentials: JWTInput } | { apiKey: string } | Record<string, never>;
     keyProjectId?: string;
+    clientEmail?: string;
   } {
     const { vertexServiceAccount, vertexApiKey } = this.aiConf;
 
@@ -227,6 +280,10 @@ export class VertexService {
         keyProjectId:
           typeof credentials.project_id === 'string'
             ? credentials.project_id
+            : undefined,
+        clientEmail:
+          typeof credentials.client_email === 'string'
+            ? credentials.client_email
             : undefined,
       };
     }

@@ -68,6 +68,7 @@ export const ModelName = {
   role_filters: 'role_filters',
   role_result: 'role_result',
   role_result_score_breakdown: 'role_result_score_breakdown',
+  role_search_query: 'role_search_query',
   roles: 'roles'
 } as const
 
@@ -410,6 +411,19 @@ export const Role_result_score_breakdownScalarFieldEnum = {
 } as const
 
 export type Role_result_score_breakdownScalarFieldEnum = (typeof Role_result_score_breakdownScalarFieldEnum)[keyof typeof Role_result_score_breakdownScalarFieldEnum]
+
+
+export const Role_search_queryScalarFieldEnum = {
+  uid: 'uid',
+  created: 'created',
+  role_filter_id: 'role_filter_id',
+  query: 'query',
+  source: 'source',
+  model: 'model',
+  input: 'input'
+} as const
+
+export type Role_search_queryScalarFieldEnum = (typeof Role_search_queryScalarFieldEnum)[keyof typeof Role_search_queryScalarFieldEnum]
 
 
 export const RolesScalarFieldEnum = {

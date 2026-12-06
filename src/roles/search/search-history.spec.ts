@@ -152,4 +152,28 @@ describe('toSearchRuns', () => {
       }),
     );
   });
+
+  it('lists the saved search queries with source, model and time', () => {
+    const queried = set('f3', '2026-11-24T09:00:00Z', [], {
+      search_queries: [
+        {
+          query: 'site:linkedin.com/in ("a")',
+          source: 'llm',
+          model: 'gemini-3.5-flash',
+          created: new Date('2026-11-24T09:00:01Z'),
+        },
+      ],
+    });
+    expect(toSearchRuns([queried], [])[0].queries).toEqual([
+      {
+        query: 'site:linkedin.com/in ("a")',
+        source: 'llm',
+        model: 'gemini-3.5-flash',
+        createdAt: '2026-11-24T09:00:01.000Z',
+      },
+    ]);
+    expect(
+      toSearchRuns([set('f4', '2026-11-24T09:00:00Z', [])], [])[0].queries,
+    ).toEqual([]);
+  });
 });

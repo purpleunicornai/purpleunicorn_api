@@ -69,7 +69,12 @@ import {
 } from './research-rescore';
 import { ExistingCandidateSearchService } from './existing-candidate-search.service';
 import { GithubSearchService } from '../../services/github/github-search.service';
-import { isKnownWrongCountry } from './filter-terms';
+import { isKnownWrongCountry, resolveRegionNames } from './filter-terms';
+import {
+  buildSearchQueryInput,
+  validateLlmQuery,
+  type SearchQueryInput,
+} from './llm-search-query';
 import { describeRole } from './describe-role';
 import { applyScores, ScoredCandidate } from './candidate-score';
 import { normalizeImageUrl } from './candidate-profile';
@@ -846,6 +851,13 @@ export class SearchService {
     if (await stopRequested()) return { kind: 'stopped' };
 
     await emit({ stage: 'searching', status: 'started', page });
+    const query = await this.queryForPage(
+      filterId,
+      page,
+      queryFilters,
+      roleName,
+      ai,
+    );
     const vertexPage = await this.vertexSearchService.searchRolePage(
       queryFilters,
       roleName,
@@ -853,7 +865,11 @@ export class SearchService {
       previous?.nextPageToken
         ? parseSearchPageToken(previous.nextPageToken)
         : undefined,
+      query.llm,
     );
+    if (page === 1) {
+      await this.logSearchQueries(filterId, vertexPage.queries, query, ai);
+    }
     const githubItems =
       page === 1 ? await this.githubSearchService.search(filters) : [];
     // The broader query starts from the top again, so it meets people the
@@ -929,6 +945,81 @@ export class SearchService {
       saved: saved.length,
       tokensUsed: saved.reduce((sum, r) => sum + (r.tokens_used ?? 0), 0),
     };
+  }
+
+  // The LLM-written query for a page, if there is one. Page 1 of a pass asks
+  // the model (the rule-based query is the fallback on a bad answer or an
+  // error); later pages reuse the query page 1 logged, so Vertex's page
+  // tokens stay valid and the model is asked once per pass.
+  private async queryForPage(
+    filterId: string,
+    page: number,
+    filters: ParsedRoleFilters,
+    roleName: string | undefined,
+    ai: Reasoning,
+  ): Promise<{ llm?: string; input: SearchQueryInput | null }> {
+    if (page > 1) {
+      // A failed read (e.g. table not pushed yet) must not fail the search.
+      const last = await this.prisma.role_search_query
+        .findFirst({
+          where: { role_filter_id: filterId },
+          orderBy: { created: 'desc' },
+          select: { query: true, source: true },
+        })
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Reading logged search query failed (${error instanceof Error ? error.message : String(error)}); using rule-based`,
+          );
+          return null;
+        });
+      return {
+        llm: last?.source === 'llm' ? last.query : undefined,
+        input: null,
+      };
+    }
+    const regionNames = filters.location
+      ? await resolveRegionNames(filters.location.value)
+      : [];
+    const input = buildSearchQueryInput(filters, roleName, regionNames);
+    try {
+      const { query } = await ai.provider.generateSearchQuery(
+        { input },
+        { model: ai.model },
+      );
+      const valid = validateLlmQuery(query);
+      if (valid) return { llm: valid, input };
+      this.logger.warn('LLM search query was not usable; using rule-based');
+    } catch (error) {
+      this.logger.warn(
+        `LLM search query failed (${error instanceof Error ? error.message : String(error)}); using rule-based`,
+      );
+    }
+    return { input };
+  }
+
+  // Keeps what was sent to Vertex for review. A failed write must not fail
+  // the search.
+  private async logSearchQueries(
+    filterId: string,
+    queries: string[],
+    query: { llm?: string; input: SearchQueryInput | null },
+    ai: Reasoning,
+  ): Promise<void> {
+    try {
+      await this.prisma.role_search_query.createMany({
+        data: queries.map((text) => ({
+          role_filter_id: filterId,
+          query: text,
+          source: query.llm ? 'llm' : 'rule_based_fallback',
+          model: query.llm ? ai.model : null,
+          input: query.input ?? undefined,
+        })),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not save the search query: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // Whether Look deeper has a broader query to run for this filter set.

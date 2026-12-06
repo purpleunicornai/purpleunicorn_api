@@ -414,6 +414,7 @@ export const ModelName = {
   role_filters: 'role_filters',
   role_result: 'role_result',
   role_result_score_breakdown: 'role_result_score_breakdown',
+  role_search_query: 'role_search_query',
   roles: 'roles'
 } as const
 
@@ -430,7 +431,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "candidate" | "candidate_education" | "candidate_experience" | "candidate_source" | "extension_capture" | "job_spec_import" | "organization_credits" | "organization_log" | "organization_settings" | "organization_subscription" | "projects" | "rocketreach_lookup" | "role_filter_item" | "role_filter_child" | "role_filters" | "role_result" | "role_result_score_breakdown" | "roles"
+    modelProps: "candidate" | "candidate_education" | "candidate_experience" | "candidate_source" | "extension_capture" | "job_spec_import" | "organization_credits" | "organization_log" | "organization_settings" | "organization_subscription" | "projects" | "rocketreach_lookup" | "role_filter_item" | "role_filter_child" | "role_filters" | "role_result" | "role_result_score_breakdown" | "role_search_query" | "roles"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1692,6 +1693,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    role_search_query: {
+      payload: Prisma.$role_search_queryPayload<ExtArgs>
+      fields: Prisma.role_search_queryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.role_search_queryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.role_search_queryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        findFirst: {
+          args: Prisma.role_search_queryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.role_search_queryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        findMany: {
+          args: Prisma.role_search_queryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>[]
+        }
+        create: {
+          args: Prisma.role_search_queryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        createMany: {
+          args: Prisma.role_search_queryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.role_search_queryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>[]
+        }
+        delete: {
+          args: Prisma.role_search_queryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        update: {
+          args: Prisma.role_search_queryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        deleteMany: {
+          args: Prisma.role_search_queryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.role_search_queryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.role_search_queryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>[]
+        }
+        upsert: {
+          args: Prisma.role_search_queryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$role_search_queryPayload>
+        }
+        aggregate: {
+          args: Prisma.Role_search_queryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRole_search_query>
+        }
+        groupBy: {
+          args: Prisma.role_search_queryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Role_search_queryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.role_search_queryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Role_search_queryCountAggregateOutputType> | number
+        }
+      }
+    }
     roles: {
       payload: Prisma.$rolesPayload<ExtArgs>
       fields: Prisma.rolesFieldRefs
@@ -2130,6 +2205,19 @@ export const Role_result_score_breakdownScalarFieldEnum = {
 export type Role_result_score_breakdownScalarFieldEnum = (typeof Role_result_score_breakdownScalarFieldEnum)[keyof typeof Role_result_score_breakdownScalarFieldEnum]
 
 
+export const Role_search_queryScalarFieldEnum = {
+  uid: 'uid',
+  created: 'created',
+  role_filter_id: 'role_filter_id',
+  query: 'query',
+  source: 'source',
+  model: 'model',
+  input: 'input'
+} as const
+
+export type Role_search_queryScalarFieldEnum = (typeof Role_search_queryScalarFieldEnum)[keyof typeof Role_search_queryScalarFieldEnum]
+
+
 export const RolesScalarFieldEnum = {
   uid: 'uid',
   created: 'created',
@@ -2431,6 +2519,20 @@ export type EnumRoleFilterPriorityFieldRefInput<$PrismaModel> = FieldRefInputTyp
 export type ListEnumRoleFilterPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoleFilterPriority[]'>
     
 
+
+/**
+ * Reference to a field of type 'SearchQuerySource'
+ */
+export type EnumSearchQuerySourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SearchQuerySource'>
+    
+
+
+/**
+ * Reference to a field of type 'SearchQuerySource[]'
+ */
+export type ListEnumSearchQuerySourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SearchQuerySource[]'>
+    
+
 /**
  * Batch Payload for updateMany & deleteMany & createMany
  */
@@ -2599,6 +2701,7 @@ export type GlobalOmitConfig = {
   role_filters?: Prisma.role_filtersOmit
   role_result?: Prisma.role_resultOmit
   role_result_score_breakdown?: Prisma.role_result_score_breakdownOmit
+  role_search_query?: Prisma.role_search_queryOmit
   roles?: Prisma.rolesOmit
 }
 

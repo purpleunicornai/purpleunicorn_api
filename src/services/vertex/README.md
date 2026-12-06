@@ -28,3 +28,8 @@ default `global` — the endpoint current Gemini models use),
 `VERTEX_API_KEY` remains an optional Search-only fallback (`searchLite`,
 public website data stores). Gemini no longer accepts a Gemini API key;
 `GEMINI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` are unused.
+
+Set `VERTEX_DEBUG_REQUEST=1` to log each SearchRequest JSON plus the auth
+principal (`client_email` only). The flag is off by default and never logs
+private keys or other secrets. Compare a local start-search with the same
+search on Vercel after redeploying with the flag set in both environments.

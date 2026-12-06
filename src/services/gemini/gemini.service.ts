@@ -26,6 +26,10 @@ import {
   type RawCandidate,
 } from '../../roles/search/candidate-profile';
 import {
+  buildSearchQueryPrompt,
+  type SearchQueryInput,
+} from '../../roles/search/llm-search-query';
+import {
   EXPANSION_CATEGORIES,
   ExpansionSeeds,
   ExpansionsByCategory,
@@ -56,6 +60,9 @@ const GEMINI_CALL_TIMEOUT_MS = 120_000;
 // Expansion runs while the recruiter waits on a filter save, so it gets a
 // much shorter leash; on timeout the save goes ahead with literal terms.
 const EXPAND_SEARCH_TERMS_TIMEOUT_MS = 15_000;
+// The search query is written as a search starts; on timeout the caller
+// uses the rule-based query instead.
+const SEARCH_QUERY_TIMEOUT_MS = 15_000;
 const SCORE_CANDIDATES_TIMEOUT_MS = 30_000;
 const RESEARCH_SEARCH_TIMEOUT_MS = 60_000;
 const RESEARCH_STRUCTURE_TIMEOUT_MS = 30_000;
@@ -845,6 +852,24 @@ export abstract class AiSdkReasoningProvider implements ReasoningProvider {
       model: modelId,
       tokensUsed: usage.totalTokens ?? 0,
     };
+  }
+
+  // Writes the Boolean query for a search from its structured filters, using
+  // the industry context to expand titles. Returns the model's raw text; the
+  // caller validates it (validateLlmQuery) and falls back to the rule-based
+  // builder when it isn't usable.
+  async generateSearchQuery(
+    { input }: { input: SearchQueryInput },
+    { model: modelId = this.defaultModel }: ReasoningCallOptions = {},
+  ): Promise<{ query: string; tokensUsed: number }> {
+    const { generateText } = await this.loadAi();
+    const { text, usage } = await generateText({
+      model: await this.getModel(modelId),
+      prompt: buildSearchQueryPrompt(input),
+      timeout: SEARCH_QUERY_TIMEOUT_MS,
+      ...this.callSettings(modelId, { fast: true }),
+    });
+    return { query: text, tokensUsed: usage.totalTokens ?? 0 };
   }
 
   // ai / @ai-sdk/google-vertex are ESM-only (no CJS build). This project

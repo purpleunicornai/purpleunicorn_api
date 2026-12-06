@@ -24,6 +24,17 @@ import {
 import { RoleFilterPriority } from '../generated/prisma/enums';
 import { ReasoningService } from '../services/reasoning/reasoning.service';
 import {
+  assembleRoleStats,
+  TOP_MATCH_THRESHOLD,
+  weekWindowStart,
+  type CreditsRow,
+  type LocationCountRow,
+  type ResultStatsRow,
+  type SearchStatsRow,
+  type SourceCountRow,
+  type RoleStats,
+} from './role-stats';
+import {
   collectExpansionSeeds,
   GeneratedExpansions,
   hasSeeds,
@@ -122,6 +133,110 @@ export class RolesService {
     const role = await this.findRoleOrThrow(id);
     await this.projectsService.findOneForUser(role.project_id, orgId, userId);
     return role;
+  }
+
+  // Overview KPIs for one role: counts and averages from stored rows, in one
+  // transaction so Vercel's pgbouncer (connection_limit=1) is not burst.
+  async getStats(
+    id: string,
+    orgId: string,
+    userId: string,
+  ): Promise<RoleStats> {
+    await this.getRole(id, orgId, userId);
+    const since = weekWindowStart();
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const [results] = await tx.$queryRaw<ResultStatsRow[]>`
+          SELECT
+            COUNT(*)::int AS candidates,
+            COUNT(*) FILTER (WHERE created >= ${since})::int
+              AS "candidatesThisWeek",
+            COUNT(*) FILTER (WHERE shortlist = true)::int AS shortlisted,
+            COUNT(*) FILTER (WHERE marked_for_review = true)::int AS reviewing,
+            COUNT(*) FILTER (WHERE not_suitable = true)::int AS "notSuitable",
+            AVG(score) FILTER (
+              WHERE score IS NOT NULL
+                AND COALESCE(disqualified, false) = false
+            ) AS "averageScore",
+            COUNT(*) FILTER (
+              WHERE COALESCE(disqualified, false) = false
+                AND score >= ${TOP_MATCH_THRESHOLD}
+            )::int AS "topMatches"
+          FROM role_result
+          WHERE role_id = ${id}::uuid
+        `;
+
+        const [searches] = await tx.$queryRaw<SearchStatsRow[]>`
+          SELECT
+            COUNT(*)::int AS searches,
+            MAX(search_run_date) AS "lastSearchAt",
+            COALESCE(
+              SUM(
+                COALESCE(
+                  (metadata #>> '{searchProgress,pagesLoaded}')::int,
+                  0
+                )
+              ),
+              0
+            )::int AS "pagesLoaded"
+          FROM role_filters
+          WHERE role_id = ${id}::uuid
+            AND search_run_date IS NOT NULL
+        `;
+
+        const sources = await tx.$queryRaw<SourceCountRow[]>`
+          SELECT src AS source, COUNT(*)::int AS count
+          FROM role_result, LATERAL unnest(sources) AS src
+          WHERE role_id = ${id}::uuid
+          GROUP BY src
+          ORDER BY count DESC
+        `;
+
+        const locations = await tx.$queryRaw<LocationCountRow[]>`
+          SELECT
+            c.current_location_city AS city,
+            c.current_location_country_code AS "countryCode",
+            COUNT(*)::int AS count
+          FROM role_result rr
+          JOIN candidate c ON c.uid = rr.candidate_uid
+          WHERE rr.role_id = ${id}::uuid
+            AND c.current_location_city IS NOT NULL
+            AND btrim(c.current_location_city) <> ''
+          GROUP BY c.current_location_city, c.current_location_country_code
+          ORDER BY count DESC, city ASC
+          LIMIT 5
+        `;
+
+        const [credits] = await tx.$queryRaw<CreditsRow[]>`
+          SELECT GREATEST(0, COALESCE(-SUM(amount), 0))::int AS "creditsUsed"
+          FROM organization_credits
+          WHERE role_id = ${id}::uuid
+            AND organization_id = ${orgId}
+        `;
+
+        return assembleRoleStats({
+          results: results ?? {
+            candidates: 0,
+            candidatesThisWeek: 0,
+            shortlisted: 0,
+            reviewing: 0,
+            notSuitable: 0,
+            averageScore: null,
+            topMatches: 0,
+          },
+          searches: searches ?? {
+            searches: 0,
+            lastSearchAt: null,
+            pagesLoaded: 0,
+          },
+          sources: sources ?? [],
+          locations: locations ?? [],
+          credits: credits ?? { creditsUsed: 0 },
+        });
+      },
+      { maxWait: 5_000, timeout: 15_000 },
+    );
   }
 
   async create(
@@ -322,6 +437,10 @@ export class RolesService {
         created: true,
         updated: true,
         role_filter_items: { include: { children: true } },
+        search_queries: {
+          orderBy: { created: 'asc' },
+          select: { query: true, source: true, model: true, created: true },
+        },
       },
     });
     const results = await this.prisma.role_result.findMany({

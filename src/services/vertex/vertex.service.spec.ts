@@ -2,6 +2,8 @@ import {
   decodeVertexServiceAccount,
   describeVertexTarget,
   VERTEX_SEARCH_TRANSPORT,
+  vertexDebugRequestEnabled,
+  vertexDebugRequestLog,
   vertexEmptyPageLog,
   vertexSearchClientOptions,
 } from './vertex.service';
@@ -94,5 +96,57 @@ describe('vertexSearchClientOptions', () => {
       fallback: 'rest',
       credentials,
     });
+  });
+});
+
+describe('vertexDebugRequestEnabled', () => {
+  it('is on only when VERTEX_DEBUG_REQUEST is the string 1', () => {
+    expect(vertexDebugRequestEnabled({ VERTEX_DEBUG_REQUEST: '1' })).toBe(true);
+    expect(vertexDebugRequestEnabled({ VERTEX_DEBUG_REQUEST: 'true' })).toBe(
+      false,
+    );
+    expect(vertexDebugRequestEnabled({})).toBe(false);
+  });
+});
+
+describe('vertexDebugRequestLog', () => {
+  it('prints the SearchRequest JSON and client_email, and no secret', () => {
+    const request = {
+      servingConfig:
+        'projects/model-obelisk-506520-i1/locations/global/collections/default_collection/engines/purple-unicorn-search_1795726017726/servingConfigs/default_search',
+      query: 'site:linkedin.com/in "engineer"',
+      pageSize: 20,
+      pageToken: 's1.next',
+    };
+    const message = vertexDebugRequestLog({
+      request,
+      authMode: 'service_account',
+      clientEmail:
+        'purpleunicorn@model-obelisk-506520-i1.iam.gserviceaccount.com',
+    });
+    expect(message).toContain('Vertex AI Search request');
+    expect(message).toContain('auth=service_account');
+    expect(message).toContain(
+      'client_email=purpleunicorn@model-obelisk-506520-i1.iam.gserviceaccount.com',
+    );
+    expect(message).toContain(JSON.stringify(request));
+    expect(message).toContain(request.servingConfig);
+    expect(message).toContain('"pageSize":20');
+    expect(message).toContain('"pageToken":"s1.next"');
+    expect(message.toLowerCase()).not.toContain('private_key');
+    expect(message).not.toContain('BEGIN');
+  });
+
+  it('uses client_email=n/a when no principal is available', () => {
+    const message = vertexDebugRequestLog({
+      request: {
+        servingConfig:
+          'projects/p/locations/global/collections/default_collection/engines/e/servingConfigs/default_search',
+        query: 'q',
+        pageSize: 10,
+      },
+      authMode: 'adc',
+    });
+    expect(message).toContain('auth=adc client_email=n/a');
   });
 });

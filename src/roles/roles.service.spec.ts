@@ -64,6 +64,8 @@ function buildPrisma() {
     organization_log: {
       create: jest.fn(),
     },
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
   };
 }
 
@@ -1292,6 +1294,12 @@ describe('RolesService', () => {
           },
         }),
       );
+      expect(
+        prisma.role_filters.findMany.mock.calls[0][0].select.search_queries,
+      ).toEqual({
+        orderBy: { created: 'asc' },
+        select: { query: true, source: true, model: true, created: true },
+      });
       expect(prisma.role_result.findMany).toHaveBeenCalledWith({
         where: {
           filter_id: { in: ['f1'] },
@@ -1345,6 +1353,88 @@ describe('RolesService', () => {
           { created: 'asc' },
         ],
       });
+    });
+  });
+
+  describe('getStats', () => {
+    const resultRow = {
+      candidates: 12,
+      candidatesThisWeek: 4,
+      shortlisted: 2,
+      reviewing: 1,
+      notSuitable: 3,
+      averageScore: 81.4,
+      topMatches: 5,
+    };
+    const searchRow = {
+      searches: 3,
+      lastSearchAt: new Date('2026-11-29T10:00:00.000Z'),
+      pagesLoaded: 9,
+    };
+    const sourceRows = [
+      { source: 'Vertex', count: 8 },
+      { source: 'GitHub', count: 3 },
+    ];
+    const locationRows = [{ city: 'Cape Town', countryCode: 'ZA', count: 6 }];
+    const creditRow = { creditsUsed: 4 };
+
+    function stubStatsQueries() {
+      prisma.roles.findFirst.mockResolvedValue(buildRole());
+      prisma.$transaction.mockImplementation(
+        async (work: (tx: typeof prisma) => unknown) => work(prisma),
+      );
+      prisma.$queryRaw
+        .mockResolvedValueOnce([resultRow])
+        .mockResolvedValueOnce([searchRow])
+        .mockResolvedValueOnce(sourceRows)
+        .mockResolvedValueOnce(locationRows)
+        .mockResolvedValueOnce([creditRow]);
+    }
+
+    it('checks the caller can see the role, then assembles KPIs from one transaction', async () => {
+      stubStatsQueries();
+
+      const stats = await service.getStats('role-1', 'org-1', 'user-1');
+
+      expect(projectsService.findOneForUser).toHaveBeenCalledWith(
+        'project-1',
+        'org-1',
+        'user-1',
+      );
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(5);
+      expect(stats).toEqual({
+        candidates: 12,
+        candidatesThisWeek: 4,
+        shortlisted: 2,
+        reviewing: 1,
+        notSuitable: 3,
+        averageScore: 81,
+        topMatches: 5,
+        topMatchThreshold: 80,
+        searches: 3,
+        lastSearchAt: '2026-11-29T10:00:00.000Z',
+        pagesLoaded: 9,
+        sources: [
+          { name: 'LinkedIn', count: 8 },
+          { name: 'GitHub', count: 3 },
+        ],
+        topLocations: [{ city: 'Cape Town', countryCode: 'ZA', count: 6 }],
+        creditsUsed: 4,
+      });
+    });
+
+    it('does not query stats when the role is missing', async () => {
+      prisma.roles.findFirst.mockResolvedValue(null);
+
+      const error = await captureError(
+        service.getStats('role-missing', 'org-1', 'user-1'),
+      );
+
+      expect(error).toBeInstanceOf(RequestException);
+      expect(error.message).toBe('Role not found');
+      expect(error.getStatus()).toBe(404);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });
